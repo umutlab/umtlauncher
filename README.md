@@ -2,7 +2,12 @@
 
 Minecraft Java Edition için Türkçe arayüzlü Windows başlatıcısı. Hesabını ve oyun sürümünü ana ekrandan seçebilir, oyun klasörüne ve ayarlara aynı panelden ulaşabilirsin.
 
-**[UMTLAUNCHER.exe indir · Windows x64 ve ARM64](https://github.com/umutlab/umtlauncher/releases/latest/download/UMTLAUNCHER.exe)** · [Sürüm notları](https://github.com/umutlab/umtlauncher/releases/latest)
+| Windows x64 ve ARM64 | Boyut | Hangi sürümü seçmeliyim? |
+| --- | ---: | --- |
+| **[Setup indir](https://github.com/umutlab/umtlauncher/releases/latest/download/UMTLAUNCHER-Setup.exe)** | 109 MiB | Java 21 dahil kurulum sihirbazı, Başlat menüsü ve isteğe bağlı masaüstü kısayolu |
+| **[Portable indir](https://github.com/umutlab/umtlauncher/releases/latest/download/UMTLAUNCHER-Portable.exe)** | 378 KiB | Kurulum gerektirmez. İlk açılışta yaklaşık 154 MiB indirir. |
+
+[Sürüm notları ve SHA-256 değerleri](https://github.com/umutlab/umtlauncher/releases/latest)
 
 ![UMTLAUNCHER ana ekranında hesap ve sürüm seçimi, otomatik başlatma seçenekleri ve Oyuna Gir düğmesi](docs/umtlauncher.png)
 
@@ -10,26 +15,29 @@ Minecraft Java Edition için Türkçe arayüzlü Windows başlatıcısı. Hesab�
 
 ## İlk çalıştırma
 
-1. **UMTLAUNCHER.exe** dosyasını indir ve çalıştır. Windows'ta .NET Framework 4.8 önerilir.
-2. İlk açılışta Java 21 ve başlatıcı dosyaları indirilir (yaklaşık 154 MiB). İndirilen paketin SHA-256 değeri doğrulandıktan sonra kurulum tamamlanır.
-3. Hesabını ve Minecraft sürümünü seçip **Oyuna Gir** düğmesine bas. Sonraki açılışlarda aynı EXE yerel kurulumu kullanır.
+**Setup** için `UMTLAUNCHER-Setup.exe` dosyasını çalıştır ve sihirbazı izle. Başlatıcı varsayılan olarak `%LOCALAPPDATA%\Programs\UMTLAUNCHER` klasörüne kurulur. Windows Ayarları içindeki Yüklü uygulamalar bölümünden kaldırabilirsin. Kaldırma işlemi oyun verilerini ve ayarlarını korur.
 
-Kurulum klasörü `%LOCALAPPDATA%\umtlauncher\1.170.2`, oyun klasörü ise bunun içindeki `game` dizinidir. Önceki taşınabilir sürümdeki dünyalar otomatik taşınmaz. Yeni sürüme geçerken dünyalarını ve ayarlarını yedekle.
+**Portable** için `UMTLAUNCHER-Portable.exe` dosyasını yazma iznin olan bir klasöre koy. İlk açılışta paket indirilir ve SHA-256 ile doğrulanır. Sonraki açılışlarda EXE yanındaki `UMTLAUNCHER-Data` klasörünü kullanır. Taşırken EXE ile bu klasörü birlikte kopyala. .NET Framework 4.8 önerilir.
+
+Her iki sürümde de hesabını ve Minecraft sürümünü seçip **Oyuna Gir** düğmesine bas. Minecraft dosyalarını ilk kez indirmek ve çevrimiçi oturum açmak için internet gerekir.
+
+**Önceki sürümden geçiş** sırasında dünyalar otomatik taşınmaz. Eski `%LOCALAPPDATA%\umtlauncher\1.170.2\game` klasörünü yedekle. Yeni oyun klasörü Setup için kurulum dizinindeki `game`, Portable için `UMTLAUNCHER-Data\game` dizinidir.
 
 ## Kaynaktan derleme
 
-JDK 21 ve internet bağlantısı gerekir. Git ile indirirken dil dosyalarını da al.
+JDK 21 ve internet bağlantısı gerekir. Windows'ta Setup için Inno Setup 6, Portable için .NET Framework derleyicisi kullanılır. Git ile indirirken dil dosyalarını da al.
 
 ```powershell
 git clone --recurse-submodules https://github.com/umutlab/umtlauncher.git
 cd umtlauncher
-.\gradlew.bat test :packages:portable:zipPortableBuild
+.\gradlew.bat test :packages:portable:zipPortableBuild :packages:installer:prepareInstaller
 .\packages\windows\build.ps1
+& "$env:LOCALAPPDATA\Programs\Inno Setup 6\ISCC.exe" "/O$PWD\build\release" ".\packages\installer\build\innosetup\develop\main.iss"
 ```
 
-Gradle taşınabilir paketi `packages/portable/build/update/develop/portable.zip` konumunda üretir. PowerShell betiği ise [C# indirme aracını](packages/windows/Launcher.cs) Windows'taki .NET Framework derleyicisiyle `build/release/UMTLAUNCHER.exe` olarak derler.
+Gradle taşınabilir paketi `packages/portable/build/update/develop/portable.zip` konumunda üretir. Kurulum sihirbazı ve [C# indirme aracı](packages/windows/Launcher.cs) için çıktı klasörü `build/release` dizinidir.
 
-EXE, [runtime dalındaki sabit sürümü](https://github.com/umutlab/umtlauncher/tree/bcb257da5bc4c39e4d60e11fc26d7bd157587f84) indirir. Kendi paketin için ZIP'i sırasıyla 40 MiB'lık parçalara ayırıp `windows.0`, `windows.1` şeklinde yayımla. Derlemeden önce Launcher.cs içindeki BaseUrl, Size ve Digest değerlerini güncelle.
+Portable EXE, [runtime dalındaki sabit sürümü](https://github.com/umutlab/umtlauncher/tree/bcb257da5bc4c39e4d60e11fc26d7bd157587f84) indirir. Kendi paketin için ZIP'i sırasıyla 40 MiB'lık parçalara ayırıp `windows.0`, `windows.1` şeklinde yayımla. Derlemeden önce Launcher.cs içindeki BaseUrl, Size ve Digest değerlerini güncelle.
 
 Arayüz Java Swing ve FlatLaf kullanır. Windows paketi, [C++ başlatıcısının](packages/portable/baseResources/src/Launch4LL.cpp) depodaki hazır `LL.exe` dosyasını `UMTLAUNCHER.exe` adıyla içerir.
 

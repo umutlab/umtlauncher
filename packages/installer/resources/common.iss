@@ -12,23 +12,25 @@ AppPublisher={#Publisher}
 AlwaysUsePersonalGroup=yes
 ArchitecturesInstallIn64BitMode=x64compatible arm64
 ArchitecturesAllowed=x64compatible arm64
-DefaultDirName={userappdata}\.umtlauncher\{#Branch}\Minecraft
-UsePreviousAppDir=no
+DefaultDirName={localappdata}\Programs\UMTLAUNCHER
+UsePreviousAppDir=yes
 DisableProgramGroupPage=yes
 DisableDirPage=no
 DisableWelcomePage=no
-ExtraDiskSpaceRequired=536870912
 PrivilegesRequired=lowest
-OutputBaseFilename=UMTLAUNCHER_{#Branch}_Installer
+OutputBaseFilename=UMTLAUNCHER-Setup
 ;Compression=none
 Compression=lzma2/normal
 SetupIconFile=icons/icon.ico
 SolidCompression=yes
 WizardStyle=modern
-WizardSmallImageFile=icons\100.bmp,icons\125.bmp,icons\150.bmp,icons\175.bmp,icons\200.bmp,icons\225.bmp,icons\250.bmp
-WizardImageFile=images\100.bmp,images\125.bmp,images\150.bmp,images\175.bmp,images\200.bmp,images\225.bmp,images\250.bmp
+
+UninstallDisplayIcon={app}\UMTLAUNCHER.exe
+AppPublisherURL=https://github.com/umutlab/umtlauncher
+AppUpdatesURL=https://github.com/umutlab/umtlauncher/releases/latest
 
 [Languages]
+Name: "turkish"; MessagesFile: "compiler:Languages\Turkish.isl"
 Name: "english"; MessagesFile: "compiler:Default.isl,lang-en.isl"; InfoBeforeFile: "welcome-en.txt"
 Name: "russian"; MessagesFile: "compiler:Languages\Russian.isl,lang-ru.isl"; InfoBeforeFile: "welcome-ru.txt"
 
@@ -36,40 +38,24 @@ Name: "russian"; MessagesFile: "compiler:Languages\Russian.isl,lang-ru.isl"; Inf
 Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{cm:AdditionalIcons}";
 
 [Files]
-Source: "files\common\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
+Source: "files\common\*"; Excludes: "tl.properties"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
 Source: "files\x64\*"; Check: IsX64Compatible and not IsArm64; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
 Source: "files\arm64\*"; Check: IsArm64; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
-Source: "files\common\tl.properties"; DestDir: "{app}"; AfterInstall: ExpandLauncherProperties(); Flags: ignoreversion;
-; NOTE: Don't use "Flags: ignoreversion" on any shared system files
-
-[UninstallDelete]
-Type: filesandordirs; Name: "{app}\jre"
-Type: filesandordirs; Name: "{app}\launcher"
+Source: "files\common\tl.properties"; DestDir: "{app}"; Flags: onlyifdoesntexist uninsneveruninstall
 
 [Icons]
-Name: "{userprograms}\{#Name}"; Filename: "{app}\UMTLAUNCHER.exe"
-Name: "{autodesktop}\{#Name}"; Filename: "{app}\UMTLAUNCHER.exe"; Tasks: desktopicon
+Name: "{userprograms}\{#Name}"; Filename: "{app}\UMTLAUNCHER.exe"; WorkingDir: "{app}"
+Name: "{autodesktop}\{#Name}"; Filename: "{app}\UMTLAUNCHER.exe"; WorkingDir: "{app}"; Tasks: desktopicon
 
 [Run]
-Filename: "{app}\UMTLAUNCHER.exe"; Description: "{cm:LaunchProgram,{#StringChange(Name, '&', '&&')}}"; Flags: nowait postinstall skipifsilent
+Filename: "{app}\UMTLAUNCHER.exe"; WorkingDir: "{app}"; Description: "{cm:LaunchProgram,{#StringChange(Name, '&', '&&')}}"; Flags: nowait postinstall skipifsilent
 
 [CustomMessages]
+turkish.UnicodeModeNonASCIIPathError=Bu Windows ayarında Java için yalnızca İngilizce karakter içeren bir klasör seçin.
 english.UnicodeModeNonASCIIPathError=Please change installation path to the one that only contains English (ASCII) characters.%n%nYour system uses Unicode mode, which is not well-supported by Java at the moment.
 russian.UnicodeModeNonASCIIPathError=Пожалуйста выберите такой путь, в котором не будет русских символов.%n%nВаша система использует режим Unicode для всех приложений. Этот режим не поддерживается приложениями на Java.
 
 [Code]
-procedure ExpandLauncherProperties();
-var
-  AppDir: String;
-begin
-  AppDir := ExpandConstant('{app}');
-  StringChangeEx(AppDir, '\', '\\', true);
-  SaveStringsToUTF8File(ExpandConstant(CurrentFileName), [
-    'minecraft.gamedir='+ AppDir +'\\game' + #13#10
-    'minecraft.jre.dir='+ AppDir +'\\jre' + #13#10
-  ], True);
-end;
-
 function IsUnicodeMode(): Boolean;
 var
   ACP: String;

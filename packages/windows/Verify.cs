@@ -12,9 +12,11 @@ class Verify : IProgress<long>
 
     static void Main()
     {
-        var type = Assembly.LoadFrom("build/release/UMTLAUNCHER.exe").GetType("Launcher", true);
+        var type = Assembly.LoadFrom("build/release/UMTLAUNCHER-Portable.exe").GetType("Launcher", true);
         const BindingFlags flags = BindingFlags.Static | BindingFlags.NonPublic;
-        string root = Path.GetFullPath("build/verify-" + Guid.NewGuid().ToString("N"));
+        string directory = Path.GetFullPath("build/verify portable-" + Guid.NewGuid().ToString("N"));
+        string root = (string)type.GetMethod("PortableRoot", flags).Invoke(null, new object[] {directory});
+        if (root != Path.Combine(directory, "UMTLAUNCHER-Data")) throw new Exception("Unexpected data path");
         try
         {
             type.GetMethod("Extract", flags).Invoke(null, new object[] { new MemoryStream(new byte[64]), root });

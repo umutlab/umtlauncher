@@ -21,9 +21,8 @@ internal static class Launcher
     static void Main()
     {
         Application.EnableVisualStyles();
-        string root = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-                                   "umtlauncher", "1.170.2");
-        using (var guard = new Mutex(false, @"Local\umtlauncher-1.170.2"))
+        string root = PortableRoot(AppDomain.CurrentDomain.BaseDirectory);
+        using (var guard = new Mutex(false, @"Local\umtlauncher-portable-1.170.2"))
         {
             try
             {
@@ -46,11 +45,16 @@ internal static class Launcher
         }
     }
 
+    internal static string PortableRoot(string directory)
+    {
+        return Path.Combine(directory, "UMTLAUNCHER-Data");
+    }
+
     static bool Install(string root)
     {
         using (var cancel = new CancellationTokenSource())
         using (var form = new Form {
-            Text = "UMTLAUNCHER", ClientSize = new Size(440, 146),
+            Text = "UMTLAUNCHER Portable", ClientSize = new Size(440, 146),
             FormBorderStyle = FormBorderStyle.FixedDialog, StartPosition = FormStartPosition.CenterScreen,
             BackColor = Color.FromArgb(16, 28, 41), ForeColor = Color.White, MaximizeBox = false,
             Icon = Icon.ExtractAssociatedIcon(Application.ExecutablePath),
@@ -58,7 +62,7 @@ internal static class Launcher
         })
         {
             var status = new Label { Left = 22, Top = 18, Width = 400, Height = 28,
-                                     Text = "İlk kurulum hazırlanıyor…" };
+                                     Text = "Taşınabilir sürüm hazırlanıyor…" };
             var bar = new ProgressBar { Left = 24, Top = 54, Width = 392, Height = 12 };
             var stop = new Button { Left = 316, Top = 87, Width = 100, Height = 36,
                                     Text = "İptal", FlatStyle = FlatStyle.Flat };
@@ -87,7 +91,7 @@ internal static class Launcher
                 catch (Exception ex)
                 {
                     if (!cancel.IsCancellationRequested)
-                        MessageBox.Show(form, "Kurulum tamamlanamadı. Lütfen tekrar deneyin.\n\n" + ex.Message,
+                        MessageBox.Show(form, "Dosyalar hazırlanamadı. EXE'yi yazılabilir bir klasöre taşıyıp tekrar deneyin.\n\n" + ex.Message,
                                         "UMTLAUNCHER", MessageBoxButtons.OK, MessageBoxIcon.Error);
                 }
                 finally { done = true; form.Close(); }
@@ -100,11 +104,12 @@ internal static class Launcher
     internal static async Task Prepare(string root, IProgress<long> progress, CancellationToken token)
     {
         System.Net.ServicePointManager.SecurityProtocol = System.Net.SecurityProtocolType.Tls12;
-        string stage = root + ".tmp-" + Guid.NewGuid().ToString("N");
+        // Keep staging paths shorter than the final path for legacy Windows ZIP APIs.
+        string stage = Path.Combine(Path.GetDirectoryName(root), Path.GetRandomFileName());
         Directory.CreateDirectory(stage);
         try
         {
-            string payload = Path.Combine(stage, "app");
+            string payload = Path.Combine(stage, "a");
             using (var zip = new FileStream(Path.Combine(stage, "windows.zip"), FileMode.CreateNew,
                                            FileAccess.ReadWrite, FileShare.None))
             using (var client = new HttpClient())
@@ -134,8 +139,21 @@ internal static class Launcher
                 token.ThrowIfCancellationRequested();
                 Extract(zip, payload);
             }
-            token.ThrowIfCancellationRequested();
-            Directory.Move(payload, root);
+            // Windows may still hold a newly extracted executable open briefly.
+            for (int attempt = 0; ; attempt++)
+            {
+                token.ThrowIfCancellationRequested();
+                try
+                {
+                    Directory.Move(payload, root);
+                    break;
+                }
+                catch (IOException)
+                {
+                    if (attempt >= 10 || Directory.Exists(root)) throw;
+                }
+                await Task.Delay(150 * (attempt + 1), token);
+            }
         }
         finally
         {

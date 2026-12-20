@@ -12,10 +12,9 @@ plugins {
 evaluationDependsOn(projects.launcher.path)
 
 val mainIss = mapOf(
-    "name" to "UMTLAUNCHER ${brand.displayName.get()}",
+    "name" to "UMTLAUNCHER",
     "version" to "${projects.launcher.version}.0",
     "id" to generateUUIDFromString("UMTLAUNCHER-" + brand.brand.get()),
-    "short_brand" to brand.brand.get(),
 )
 
 val prepareInstaller by tasks.registering(Sync::class) {
@@ -26,6 +25,11 @@ val prepareInstaller by tasks.registering(Sync::class) {
     into("files") {
         into("common") {
             from(portable.tasks.named("preparePortableBaseBuild"))
+            from(portable.file("resources/tl.bootargs"))
+            from(rootProject.file("LICENSE.txt"))
+            from(rootProject.file("launcher/src/main/resources/LICENSE.txt")) {
+                rename { "THIRD-PARTY.txt" }
+            }
 
             from("launcherResources") {
                 inputs.file(portable.file("tl.args.0.txt"))
