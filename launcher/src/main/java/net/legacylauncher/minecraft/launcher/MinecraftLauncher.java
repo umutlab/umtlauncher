@@ -793,7 +793,7 @@ public class MinecraftLauncher implements JavaProcessListener {
                                 if (Alert.showQuestion("", Localizable.get("launcher.warning.jre-manifest-unavailable.use-local"))) {
                                     JavaRuntimeLocal localRuntime = localRuntimeOpt.get();
                                     log.info("We can continue with the local JRE: {}", localRuntime);
-                                    jreExec = localRuntime.getWorkingDirectory().getAbsolutePath();
+                                    jreExec = localRuntime.getExecutableFile().getAbsolutePath();
                                 } else {
                                     throw new MinecraftLauncherAborted("Couldn't fetch jre");
                                 }
@@ -851,13 +851,11 @@ public class MinecraftLauncher implements JavaProcessListener {
         checkAborted();
 
         if (assets1 != null) {
-            DownloadableContainer assetsContainer = null;
             try {
-                assetsContainer = am.collectAssets(version, assets1);
+                downloader.add(am.collectAssets(version, assets1));
             } catch (LocalIOException e) {
                 log.error("Failed to check existing assets. This could mean there's a problem with the hard drive.", e);
             }
-            downloader.add(assetsContainer);
         }
 
         downloader.add(versionContainer);
@@ -1270,7 +1268,7 @@ public class MinecraftLauncher implements JavaProcessListener {
             List<String> l = new ArrayList<>(launcher.getCommands());
             l.addAll(programArgs);
             log.info("Half command (not escaped):");
-            log.info("{} {}", launcher.getJvmPath(), joinList(l, ARGS_CENSORED, BLACKLIST_MODE_CENSOR));
+            log.info("{} {}", launcher.getJvmPath(), censorToken(joinList(l, ARGS_CENSORED, BLACKLIST_MODE_CENSOR), getAccessToken()));
         }
 
         for (String arg : programArgs) {
@@ -1307,7 +1305,7 @@ public class MinecraftLauncher implements JavaProcessListener {
 
         if (fullCommand) {
             log.info("Full command (not escaped):");
-            log.info(launcher.getCommandsAsString());
+            log.info("{}", censorToken(launcher.getCommandsAsString(), getAccessToken()));
         }
 
         /*    CompatibilityRule.FeatureMatcher featureMatcher = createFeatureMatcher();
@@ -1401,8 +1399,8 @@ public class MinecraftLauncher implements JavaProcessListener {
             log.warn("No assets index file {}; can't reconstruct assets", virtualRoot);
         } else {
             AssetIndex index;
-            try {
-                index = Objects.requireNonNull(gson.fromJson(new FileReader(indexFile), AssetIndex.class), "json response");
+            try (Reader reader = Files.newBufferedReader(indexFile.toPath(), StandardCharsets.UTF_8)) {
+                index = Objects.requireNonNull(gson.fromJson(reader, AssetIndex.class), "json response");
             } catch (Exception var9) {
                 log.warn("Couldn't read index file", var9);
                 return virtualRoot;
@@ -1418,7 +1416,7 @@ public class MinecraftLauncher implements JavaProcessListener {
                 for (Entry<String, AssetIndex.AssetObject> stringAssetObjectEntry : index.getFileMap().entrySet()) {
                     checkAborted();
 
-                    File target = new File(virtualRoot, stringAssetObjectEntry.getKey());
+                    File target = FileUtil.resolveInside(virtualRoot, stringAssetObjectEntry.getKey());
                     File original = new File(
                             new File(assetsObjectsDir, stringAssetObjectEntry.getValue().getHash().substring(0, 2)),
                             stringAssetObjectEntry.getValue().getHash()
@@ -1473,7 +1471,7 @@ public class MinecraftLauncher implements JavaProcessListener {
                     ZipEntry entry = entries.nextElement();
                     if (entry.isDirectory() || entry.getName().startsWith("META-INF/")) continue;
                     if (extractRules != null && !extractRules.shouldExtract(entry.getName())) continue;
-                    File targetFile = new File(nativeDir, entry.getName());
+                    File targetFile = FileUtil.resolveInside(nativeDir, entry.getName());
                     if (!force && targetFile.isFile()) continue;
                     FileUtil.createFolder(targetFile.getParentFile());
                     try (InputStream input = zip.getInputStream(entry);
@@ -1613,6 +1611,18 @@ public class MinecraftLauncher implements JavaProcessListener {
             "not for you", "censored", "nothinginteresting", "boiiiiiiiiii",
             "Minecraft is a lie", "vk.cc/7iPiB9", "worp-worp"
     ));
+
+    private String getAccessToken() {
+        return account == null || account.getUser() == null ? null : account.getUser().getLoginCredentials().getAccessToken();
+    }
+
+    /**
+     * Old versions receive the token inside of other arguments (e.g. --session), so censoring by argument name isn't enough.
+     * Logs can be uploaded by the user.
+     */
+    static String censorToken(String text, String accessToken) {
+        return accessToken == null || accessToken.length() < 8 ? text : text.replace(accessToken, "[censored]");
+    }
 
     private static final int BLACKLIST_MODE_REMOVE = 0, BLACKLIST_MODE_CENSOR = 1;
 
@@ -2017,6 +2027,7 @@ public class MinecraftLauncher implements JavaProcessListener {
             minecraftWorking = true;
             updateLoggerActions();
         } catch (Exception e) {
+            launcher.deleteArgumentFile();
             notifyClose();
             if (e.getMessage() != null && e.getMessage().contains("CreateProcess error=2,")) {
                 throw new MinecraftException(false, "Executable is not found: \"" + e.getMessage() + "\"", "exec-not-found");
@@ -2047,6 +2058,7 @@ public class MinecraftLauncher implements JavaProcessListener {
             log.info("Going to close in 30 seconds");
             U.sleepFor(30000L);
             if (minecraftWorking) {
+                launcher.deleteArgumentFile(); // already read by the game
                 LegacyLauncher.kill();
             }
         }
@@ -2302,7 +2314,7 @@ public class MinecraftLauncher implements JavaProcessListener {
 
         map.put("language", "en-us");
 
-        if (resourceChecker != null) {
+        if (resourceChecker != null && resourceChecker.getAssetList() != null) {
             for (AssetIndex.AssetObject asset : resourceChecker.getAssetList()) {
                 String hash = asset.getHash();
                 String path = new File(assetsObjectsDir, hash.substring(0, 2) + "/" + hash).getAbsolutePath();

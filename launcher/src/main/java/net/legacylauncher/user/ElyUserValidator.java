@@ -93,6 +93,10 @@ class ElyUserValidator {
     }
 
     private TokenRefreshResponse refreshAccessToken() throws IOException, InvalidCredentialsException {
+        if (refreshToken == null) {
+            throw new InvalidCredentialsException("token has expired and there is no refresh token");
+        }
+
         log.debug("refreshing access token");
 
         String request = buildTokenRefreshRequest(refreshToken);

@@ -89,6 +89,7 @@ public abstract class HyperlinkProcessor {
             item.addActionListener(e -> {
                 if (uri == null) {
                     Alert.showLocError("browser.hyperlink.create.error");
+                    return;
                 }
                 OS.openLink(uri);
             });

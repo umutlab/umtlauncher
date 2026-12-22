@@ -116,7 +116,7 @@ public class DownloadTask extends Task<Void> {
 
                 read += i;
 
-                if (contentLength != 0.) {
+                if (contentLength > 0.) {
                     updateProgress(read / contentLength);
                 }
 
@@ -151,12 +151,12 @@ public class DownloadTask extends Task<Void> {
                 throw new LocalIOException(temp.toString(), e);
             }
 
-            boolean tryCopy = false;
             ArrayList<IOException> copyAttemptFailures = new ArrayList<>();
-            do {
+            while (true) {
                 try {
-                    Files.createDirectories(file.getParent());
+                    Files.createDirectories(file.toAbsolutePath().getParent());
                     Files.copy(temp, file, StandardCopyOption.REPLACE_EXISTING);
+                    break;
                 } catch (IOException e) {
                     if (copyAttemptFailures.size() == 5) {
                         log.error("File is locked. Giving up trying to copy it", e);
@@ -174,10 +174,8 @@ public class DownloadTask extends Task<Void> {
                     }
 
                     checkInterrupted();
-
-                    tryCopy = true; // let's try again
                 }
-            } while (tryCopy);
+            }
         } finally {
             Files.delete(temp);
         }

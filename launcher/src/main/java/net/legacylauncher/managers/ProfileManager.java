@@ -38,6 +38,7 @@ public class ProfileManager extends RefreshableComponent {
     private final List<ProfileManagerListener> listeners;
     private final Gson gson;
     private File file;
+    private volatile boolean unsavedOriginal;
     private final AuthenticatorDatabase authDatabase;
 
     public ProfileManager(ComponentManager manager, File file) {
@@ -117,11 +118,21 @@ public class ProfileManager extends RefreshableComponent {
         JsonObject object = null;
         File readFile = file.isFile() ? file : oldFile;
         String saveBackup = null;
+        unsavedOriginal = false;
 
         try (InputStreamReader reader = new InputStreamReader(Files.newInputStream(readFile.toPath()), StandardCharsets.UTF_8)) {
             object = gson.fromJson(reader, JsonObject.class);
         } catch (Exception var15) {
             log.warn("Cannot read from {}", readFile, var15);
+            // the file will be overwritten with an empty profile list, so keep the original
+            File corruptedFile = new File(readFile.getAbsolutePath() + ".corrupted-" + System.currentTimeMillis() + ".bak");
+            try {
+                Files.copy(readFile.toPath(), corruptedFile.toPath());
+            } catch (IOException e) {
+                unsavedOriginal = readFile.equals(file);
+                log.error("Could not save backup into {}", corruptedFile, e);
+                Alert.showError("Could not save profile backup. Accounts will be lost :(", e);
+            }
         }
 
         String outputJson = gson.toJson(object);
@@ -163,6 +174,9 @@ public class ProfileManager extends RefreshableComponent {
     }
 
     public void saveProfiles() throws IOException {
+        if (unsavedOriginal) {
+            throw new IOException("Profiles were neither read nor backed up, refusing to overwrite " + file);
+        }
         ProfileManager.RawProfileList raw = new ProfileManager.RawProfileList();
         raw.userSet = accountManager.getUserSet();
         File tmpFile = new File(file.getAbsolutePath() + ".tmp");

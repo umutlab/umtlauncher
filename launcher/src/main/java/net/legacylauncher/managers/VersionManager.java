@@ -410,7 +410,7 @@ public class VersionManager extends InterruptibleComponent {
             log.warn("Could not fetch required downloads for {}", syncInfo.getID(), ioE);
         }
 
-        log.debug("Required for version " + syncInfo.getID() + ':', container.getList());
+        log.debug("Required for version {}: {}", syncInfo.getID(), container.getList());
 
         File destination = new File(baseDirectory, "versions/" + completeVersion.getID() + "/" + completeVersion.getID() + ".jar");
 

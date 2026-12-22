@@ -26,7 +26,7 @@ public class JavaRuntimeManifest {
     }
 
     public long countBytes() {
-        return files.stream().filter(RuntimeFile::isFile).mapToLong(file -> file.getDownload().getSize()).count();
+        return files.stream().filter(RuntimeFile::isFile).mapToLong(file -> file.getDownload().getSize()).sum();
     }
 
     public List<Downloadable> toDownloadableList(File workingDir, boolean forceDownload) {

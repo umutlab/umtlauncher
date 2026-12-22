@@ -3,6 +3,7 @@ package net.minecraft.launcher.process;
 import lombok.extern.slf4j.Slf4j;
 import net.legacylauncher.minecraft.launcher.ProcessHook;
 import net.legacylauncher.util.OS;
+import org.apache.commons.lang3.StringUtils;
 
 import java.io.File;
 import java.io.IOException;
@@ -23,6 +24,7 @@ public class JavaProcessLauncher {
     private final String jvmPath;
     private final List<String> commands;
     private final boolean allowArgumentFiles;
+    private Path argsFile;
     private File directory;
     private ProcessBuilder process;
     private ProcessHook hook = ProcessHook.None.INSTANCE;
@@ -53,7 +55,7 @@ public class JavaProcessLauncher {
             List<String> fullCommand;
             if (allowArgumentFiles) {
                 try {
-                    Path argsFile = Files.createTempFile("ll", "args");
+                    argsFile = Files.createTempFile("ll", "args");
                     log.info("Using @argfile, path: {}, charset: {}", argsFile, nativeCharset);
                     try (Writer writer = Files.newBufferedWriter(argsFile, nativeCharset)) {
                         for (String arg : commands) {
@@ -65,8 +67,9 @@ public class JavaProcessLauncher {
                             "-Dll.emu= net.minecraft.client.main.Main ", // trigger arg detection for things like discord/nvidia/etc
                             String.format("@%s", argsFile.toAbsolutePath())));
                     addHook(new DeleteFileHook(argsFile));
-                } catch (Exception ignored) {
-                    // fallback to plain args command
+                } catch (Exception e) {
+                    log.warn("Couldn't use @argfile, falling back to the plain command", e);
+                    deleteArgumentFile();
                     fullCommand = getFullCommands();
                 }
             } else {
@@ -80,11 +83,26 @@ public class JavaProcessLauncher {
         return process;
     }
 
-    private String escapeArgFile(String arg) {
+    /**
+     * The file contains an access token, so it must not outlive the start of the game.
+     */
+    public void deleteArgumentFile() {
+        if (argsFile == null) {
+            return;
+        }
+        try {
+            Files.deleteIfExists(argsFile);
+        } catch (IOException e) {
+            log.warn("Couldn't delete {}", argsFile, e);
+        }
+    }
+
+    static String escapeArgFile(String arg) {
         if ("".equals(arg)) {
             return "\"\"";
         }
-        if (!arg.contains(" ") && !arg.contains("\n") && !arg.contains("\r") && !arg.contains("\t") && !arg.contains("\f") && !arg.contains("\\")) {
+        // quotes and # have a special meaning in @argfiles too
+        if (StringUtils.containsNone(arg, " \n\r\t\f\\\"'#")) {
             return arg;
         }
         StringBuilder escaped = new StringBuilder();
@@ -106,6 +124,9 @@ public class JavaProcessLauncher {
                     break;
                 case '\\':
                     escaped.append("\\\\");
+                    break;
+                case '"':
+                    escaped.append("\\\"");
                     break;
                 default:
                     escaped.append(c);

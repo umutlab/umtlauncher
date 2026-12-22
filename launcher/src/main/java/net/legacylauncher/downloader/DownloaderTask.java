@@ -67,9 +67,13 @@ public class DownloaderTask implements Runnable {
         Object error = null;
 
         int max = downloadable.isFast() ? 2 : 5;
-        long skip = 0, length = 0;
+        long skip = 0, length = 0, furthest = 0;
 
         while (attempt < max) {
+            if (downloader.isAborted()) {
+                error = new AbortedDownloadException();
+                break;
+            }
             ++attempt;
             if (log.isTraceEnabled()) {
                 log.trace("Downloading {}{} [{} / {}]",
@@ -82,12 +86,21 @@ public class DownloaderTask implements Runnable {
 
             try {
                 download(timeout, skip, length);
+                error = null;
                 break;
             } catch (PartialDownloadException partial) {
                 log.debug("Partially downloaded file: {}", partial.getMessage());
-                attempt = -1;
                 skip = partial.getNextSkip();
                 length = partial.getLength();
+                if (skip > furthest) {
+                    furthest = skip;
+                    attempt = 0; // we're making progress, keep going
+                } else if (attempt >= max) {
+                    error = partial;
+                    if (!downloader.isAborted()) {
+                        giveUp(partial);
+                    }
+                }
             } catch (GaveUpDownloadException e) {
                 log.debug("Cannot download file: {}", downloadable.getURL());
 
@@ -95,15 +108,8 @@ public class DownloaderTask implements Runnable {
                 length = 0;
 
                 error = e;
-                if (attempt >= max) {
-                    FileUtil.deleteFile(downloadable.getDestination());
-
-                    for (File downloadable : downloadable.getAdditionalDestinations()) {
-                        FileUtil.deleteFile(downloadable);
-                    }
-
-                    log.debug("Gave up trying to download: {}", downloadable.getURL());
-                    onError(e);
+                if (attempt >= max && !downloader.isAborted()) {
+                    giveUp(e);
                 }
             } catch (AbortedDownloadException e) {
                 error = e;
@@ -111,12 +117,33 @@ public class DownloaderTask implements Runnable {
             }
         }
 
+        if (error != null && attempt >= max && downloader.isAborted() && downloadable.getError() == null) {
+            error = new AbortedDownloadException(); // aborted during the last attempt
+        }
+
         if (error instanceof AbortedDownloadException) {
             log.debug("Thread is aborting...");
+            FileUtil.deleteFile(getTempFile());
             downloadable.onAbort((AbortedDownloadException) error);
         }
 
         speed = 0.0D;
+    }
+
+    private void giveUp(IOException e) {
+        FileUtil.deleteFile(getTempFile());
+        FileUtil.deleteFile(downloadable.getDestination());
+
+        for (File copy : downloadable.getAdditionalDestinations()) {
+            FileUtil.deleteFile(copy);
+        }
+
+        log.debug("Gave up trying to download: {}", downloadable.getURL());
+        onError(e);
+    }
+
+    private File getTempFile() {
+        return new File(downloadable.getDestination().getAbsoluteFile() + ".download");
     }
 
     private void download(int timeout, long skip, long length) throws PartialDownloadException, GaveUpDownloadException, AbortedDownloadException {
@@ -197,9 +224,15 @@ public class DownloaderTask implements Runnable {
 
         HttpURLConnection connection = setupConnectionFollowingRedirects((HttpURLConnection) urlConnection, timeout, skip, length);
 
+        if (skip > 0 && connection.getResponseCode() != HttpURLConnection.HTTP_PARTIAL) {
+            // the server is sending the whole file, it must not be appended to the partial one
+            connection.disconnect();
+            throw new IOException("server ignored range request: " + connection.getURL());
+        }
+
         String contentType = connection.getHeaderField("Content-Type");
         log.debug("Content type: {}", contentType);
-        if (!downloadable.getURL().endsWith("html") && "text/html".equalsIgnoreCase(contentType)) {
+        if (!downloadable.getURL().endsWith("html") && isHTMLContentType(contentType)) {
             throw new RetryDownloadException("requested file is html");
         }
 
@@ -207,7 +240,7 @@ public class DownloaderTask implements Runnable {
         log.debug("Replied in {} ms", reply);
         File file = downloadable.getDestination();
 
-        File temp = new File(file.getAbsoluteFile() + ".download");
+        File temp = getTempFile();
         if (skip == 0) {
             if (temp.isFile()) {
                 FileUtil.deleteFile(temp);
@@ -217,7 +250,7 @@ public class DownloaderTask implements Runnable {
             if (!temp.isFile()) {
                 throw new FileNotFoundException("no partial file: " + temp.getAbsolutePath());
             }
-            if (temp.length() != 0 && temp.length() != skip) {
+            if (temp.length() != skip) {
                 throw new IOException("bad partial file length: " + temp.length() + " (" + skip + " required)");
             }
         }
@@ -243,6 +276,9 @@ public class DownloaderTask implements Runnable {
                 throw new LocalIOException(temp.getAbsolutePath(), ioE);
             }
             while (curread > -1) {
+                if (downloader.isAborted()) {
+                    throw new AbortedDownloadException();
+                }
                 totalRead += curread;
                 read += curread;
                 try {
@@ -288,12 +324,13 @@ public class DownloaderTask implements Runnable {
 
         downloaded_e = System.currentTimeMillis() - downloaded_s;
         downloadSpeed = downloaded_e != 0L ? (double) totalRead / (double) downloaded_e : 0.0D;
-        FileUtil.copyFile(temp, file, true);
-        FileUtil.deleteFile(temp);
-
-        if (isHTML(file)) {
+        if (isHTML(temp)) {
+            FileUtil.deleteFile(temp);
             throw new RetryDownloadException("Downloaded file is HTML");
         }
+
+        FileUtil.copyFile(temp, file, true);
+        FileUtil.deleteFile(temp);
 
         List<File> copies = downloadable.getAdditionalDestinations();
         if (!copies.isEmpty()) {
@@ -321,7 +358,7 @@ public class DownloaderTask implements Runnable {
                 log.debug("Downloading: {}", connection.getURL());
                 Downloadable.setUp(connection, timeout, downloadable.getInsertUA());
                 if (skip > 0) {
-                    String range = skip + "-" + length;
+                    String range = skip + "-" + (length - 1);
                     log.debug("Requesting range {}", range);
                     connection.setRequestProperty("Range", "bytes=" + range);
                 }
@@ -333,8 +370,8 @@ public class DownloaderTask implements Runnable {
                 }
                 int responseCode = connection.getResponseCode();
                 if (responseCode < 200 || responseCode > 299) {
-                    if (responseCode == 301 || responseCode == 302 || responseCode == 307 || responseCode == 308) {
-                        String newLocation = connection.getHeaderField("Location");
+                    if (responseCode == 301 || responseCode == 302 || responseCode == 303 || responseCode == 307 || responseCode == 308) {
+                        String newLocation = resolveRedirect(connection.getURL(), connection.getHeaderField("Location")).toString();
                         log.info("Following redirect ({}) {} -> {}", responseCode, connection.getURL(), newLocation);
                         if (!redirects.add(newLocation)) {
                             throw new IOException(String.format(Locale.ROOT, "circular redirect detected: %s (chain: %s)",
@@ -357,6 +394,25 @@ public class DownloaderTask implements Runnable {
                 connection.disconnect();
             }
         }
+    }
+
+    static boolean isHTMLContentType(String contentType) {
+        return contentType != null && "text/html".equalsIgnoreCase(contentType.split(";", 2)[0].trim());
+    }
+
+    static URL resolveRedirect(URL current, String location) throws IOException {
+        if (location == null || location.trim().isEmpty()) {
+            throw new IOException("redirect without location: " + current);
+        }
+        URL target = new URL(current, location.trim());
+        boolean isHttps = "https".equalsIgnoreCase(target.getProtocol());
+        if (!isHttps && !"http".equalsIgnoreCase(target.getProtocol())) {
+            throw new IOException("unsupported redirect: " + current + " -> " + target);
+        }
+        if (!isHttps && "https".equalsIgnoreCase(current.getProtocol())) {
+            throw new IOException("insecure redirect: " + current + " -> " + target);
+        }
+        return target;
     }
 
     private void onStart() {

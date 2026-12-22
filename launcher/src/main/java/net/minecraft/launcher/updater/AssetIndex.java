@@ -126,6 +126,9 @@ public class AssetIndex {
     }
 
     public static String getPath(String hash) {
+        if (hash == null || !hash.matches("[0-9a-f]{40}")) {
+            throw new IllegalArgumentException("illegal asset hash: " + hash);
+        }
         return hash.substring(0, 2) + "/" + hash;
     }
 

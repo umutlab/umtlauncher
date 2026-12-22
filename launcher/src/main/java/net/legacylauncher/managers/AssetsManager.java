@@ -48,7 +48,7 @@ public class AssetsManager extends LauncherComponent {
 
         for (AssetIndex.AssetObject object : list) {
 
-            File destination = new File(objectsFolder, object.getHash());
+            File destination = new File(objectsFolder, AssetIndex.getPath(object.getHash()));
             if (destination.isFile()) {
                 String hash = FileUtil.getDigest(destination, "SHA", 40);
                 if (object.getHash().equals(hash)) {
@@ -95,7 +95,7 @@ public class AssetsManager extends LauncherComponent {
         log.debug("Reading indexes from file {}", indexFile);
 
         AssetIndex index;
-        try (Reader reader = new FileReader(indexFile)) {
+        try (Reader reader = Files.newBufferedReader(indexFile.toPath(), StandardCharsets.UTF_8)) {
             AssetIndex obj = gson.fromJson(reader, AssetIndex.class);
             index = Objects.requireNonNull(obj);
         } catch (Exception e) {
@@ -137,10 +137,14 @@ public class AssetsManager extends LauncherComponent {
                 IOUtils.copy(json, writer);
             }
 
-            json = new FileReader(tempIndexFile);
+            json.close();
+            json = Files.newBufferedReader(tempIndexFile.toPath(), StandardCharsets.UTF_8);
         }
 
-        AssetIndex index = gson.fromJson(json, AssetIndex.class);
+        AssetIndex index;
+        try (Reader reader = json) {
+            index = Objects.requireNonNull(gson.fromJson(reader, AssetIndex.class), "asset index");
+        }
         ArrayList<AssetIndex.AssetObject> result = new ArrayList<>(index.getUniqueObjects());
 
         if (save) {
@@ -197,7 +201,7 @@ public class AssetsManager extends LauncherComponent {
         FileUtil.deleteFile(assetFile);
 
         File compressedAssetFile = new File(baseDirectory, "assets/objects/" + AssetIndex.getPath(local.getCompressedHash()));
-        if (checkFile(assetFile, local.getCompressedSize(), local.getCompressedHash())) {
+        if (checkFile(compressedAssetFile, local.getCompressedSize(), local.getCompressedHash())) {
             decompress(compressedAssetFile, assetFile, local.getHash());
             return true;
         }
@@ -215,6 +219,7 @@ public class AssetsManager extends LauncherComponent {
 
     public static void decompress(File compressedInput, File uncompressedOutput, String expectHash) throws IOException {
         String hash;
+        FileUtil.createFolder(uncompressedOutput.getAbsoluteFile().getParentFile());
 
         try (InputStream in = new GZIPInputStream(Files.newInputStream(compressedInput.toPath()));
              OutputStream out = Files.newOutputStream(uncompressedOutput.toPath())) {

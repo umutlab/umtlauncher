@@ -38,7 +38,7 @@ public class AssetDownloadable extends Downloadable {
         }
 
         if (asset.isCompressed()) {
-            File output = new File(folder, asset.getHash());
+            File output = new File(folder, AssetIndex.getPath(asset.getHash()));
             try {
                 AssetsManager.decompress(getDestination(), output, asset.getHash());
             } catch (RetryDownloadException rdE) {

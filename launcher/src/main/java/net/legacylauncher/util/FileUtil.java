@@ -11,6 +11,7 @@ import java.net.URLDecoder;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.AccessDeniedException;
 import java.nio.file.Files;
+import java.nio.file.InvalidPathException;
 import java.nio.file.Path;
 import java.nio.file.attribute.BasicFileAttributeView;
 import java.nio.file.attribute.BasicFileAttributes;
@@ -83,6 +84,7 @@ public class FileUtil {
                     if (outputIsLocal) {
                         throw new LocalIOException(e);
                     }
+                    throw e;
                 }
             }
         } finally {
@@ -256,6 +258,23 @@ public class FileUtil {
                 }
             }
         }
+    }
+
+    /**
+     * Resolves an untrusted relative path (e.g. an archive entry name), making sure it stays inside the root directory.
+     */
+    public static File resolveInside(File root, String path) throws IOException {
+        Path rootPath = root.toPath().toAbsolutePath().normalize();
+        Path resolved;
+        try {
+            resolved = rootPath.resolve(path).normalize();
+        } catch (InvalidPathException e) {
+            throw new IOException("Invalid path: " + path, e);
+        }
+        if (resolved.equals(rootPath) || !resolved.startsWith(rootPath)) {
+            throw new IOException("Path is outside of " + rootPath + ": " + path);
+        }
+        return resolved.toFile();
     }
 
     public static boolean createFolder(File dir) throws LocalIOException {

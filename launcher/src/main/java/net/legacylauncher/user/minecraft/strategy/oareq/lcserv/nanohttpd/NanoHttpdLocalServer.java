@@ -11,9 +11,10 @@ import net.legacylauncher.util.async.AsyncThread;
 import java.io.IOException;
 import java.net.URI;
 import java.net.URISyntaxException;
+import java.security.SecureRandom;
 import java.util.ArrayList;
+import java.util.Base64;
 import java.util.List;
-import java.util.Random;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
 import java.util.concurrent.atomic.AtomicBoolean;
@@ -96,7 +97,9 @@ public class NanoHttpdLocalServer implements ILocalServer {
     }
 
     private static String generateState() {
-        return String.valueOf(new Random().nextLong());
+        byte[] state = new byte[32];
+        new SecureRandom().nextBytes(state);
+        return Base64.getUrlEncoder().withoutPadding().encodeToString(state);
     }
 
     @Override

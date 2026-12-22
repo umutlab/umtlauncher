@@ -137,8 +137,23 @@ public enum OS {
         return openLink(url, true);
     }
 
+    static boolean isSafeLink(URI uri) {
+        if (uri == null || uri.getScheme() == null) {
+            return false;
+        }
+        // links may come from remote content; never let them open local files or arbitrary protocol handlers
+        switch (uri.getScheme().toLowerCase(Locale.ROOT)) {
+            case "http":
+            case "https":
+            case "mailto":
+                return true;
+            default:
+                return false;
+        }
+    }
+
     public static boolean openLink(URI uri, boolean alertError) {
-        if (Portals.getPortal().openURI(uri)) return true;
+        if (isSafeLink(uri) && Portals.getPortal().openURI(uri)) return true;
 
         log.makeLoggingEventBuilder(alertError ? Level.ERROR : Level.WARN)
                 .log("Opening the link failed: \"{}\"", uri);

@@ -38,7 +38,8 @@ class NanoHttpdAdapter extends NanoHTTPD {
             log.debug("Not a GET request");
             return badRequest();
         }
-        if (session.getUri().equals(redirectUrl.getPath())) {
+        String expectedPath = redirectUrl.getPath().isEmpty() ? "/" : redirectUrl.getPath();
+        if (!session.getUri().equals(expectedPath)) {
             log.debug("Not redirect url");
             return badRequest();
         }
@@ -49,7 +50,7 @@ class NanoHttpdAdapter extends NanoHTTPD {
             }
             String state = session.getParameters().get("state").get(0);
             if (!state.equals(expectedState)) {
-                log.warn("Expected state: {}, but got: {}", expectedState, state);
+                log.warn("Unexpected \"state\" parameter");
                 return badRequest();
             }
         }

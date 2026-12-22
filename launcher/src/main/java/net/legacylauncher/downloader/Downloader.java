@@ -22,7 +22,7 @@ public class Downloader {
     private final AtomicInteger remainingObjects = new AtomicInteger(0);
     private final List<Downloadable> queue = new CopyOnWriteArrayList<>();
     private final int parallelism;
-    private ExecutorService executor;
+    private volatile ExecutorService executor;
     private double[] progressContainer;
     private double lastAverageProgress;
     @Getter
@@ -32,7 +32,7 @@ public class Downloader {
     @Getter
     private double speed;
     @Getter
-    private boolean aborted;
+    private volatile boolean aborted;
 
     public Downloader(int parallelism) {
         this.parallelism = parallelism;

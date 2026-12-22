@@ -65,12 +65,18 @@ public class Server {
     protected void setFullAddress(String fullAddress) {
         fullAddress = StringUtils.trim(fullAddress);
 
+        if (fullAddress.startsWith("[") && fullAddress.endsWith("]")) {
+            // ipv6 in brackets without port
+            setAddress(fullAddress);
+            setPort(DEFAULT_PORT);
+            return;
+        }
         if (fullAddress.startsWith("[") && fullAddress.contains("]:")) {
             // ipv6 with port
             String address;
             int port;
             try {
-                address = fullAddress.substring(0, fullAddress.indexOf(']'));
+                address = fullAddress.substring(0, fullAddress.indexOf(']') + 1);
                 port = Integer.parseInt(fullAddress.substring(fullAddress.indexOf(']') + 2));
             } catch (RuntimeException rE) {
                 throw new RuntimeException("could not parse ipv6 address: " + fullAddress, rE);

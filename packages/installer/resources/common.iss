@@ -37,6 +37,12 @@ Name: "russian"; MessagesFile: "compiler:Languages\Russian.isl,lang-ru.isl"; Inf
 [Tasks]
 Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{cm:AdditionalIcons}";
 
+[InstallDelete]
+; Remove libraries and Java of the previous version. User data (game, tl.properties) is stored elsewhere
+Type: filesandordirs; Name: "{app}\launcher\libraries"; Check: IsUpgrade
+Type: filesandordirs; Name: "{app}\jre\x64"; Check: IsUpgrade
+Type: filesandordirs; Name: "{app}\jre\arm64"; Check: IsUpgrade
+
 [Files]
 Source: "files\common\*"; Excludes: "tl.properties"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
 Source: "files\x64\*"; Check: IsX64Compatible and not IsArm64; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
@@ -56,6 +62,11 @@ english.UnicodeModeNonASCIIPathError=Please change installation path to the one 
 russian.UnicodeModeNonASCIIPathError=Пожалуйста выберите такой путь, в котором не будет русских символов.%n%nВаша система использует режим Unicode для всех приложений. Этот режим не поддерживается приложениями на Java.
 
 [Code]
+function IsUpgrade(): Boolean;
+begin
+  Result := FileExists(ExpandConstant('{app}\UMTLAUNCHER.exe')) and FileExists(ExpandConstant('{app}\launcher\bootstrap.jar'));
+end;
+
 function IsUnicodeMode(): Boolean;
 var
   ACP: String;
