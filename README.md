@@ -1,50 +1,73 @@
 # UMTLAUNCHER
 
-Minecraft Java Edition için Türkçe arayüzlü Windows başlatıcısı. Hesabını ve oyun sürümünü ana ekrandan seçebilir, oyun klasörüne ve ayarlara aynı panelden ulaşabilirsin.
+Minecraft Java Edition için Türkçe arayüzlü, Rust ile yazılmış Windows başlatıcısı. Sodium ve diğer performans modlarını seçtiğin sürüme göre kendisi indirir.
 
-| Windows x64 ve ARM64 | Boyut | Hangi sürümü seçmeliyim? |
+| Windows x64 | Boyut | Hangisini seçmeliyim? |
 | --- | ---: | --- |
-| **[Setup indir](https://github.com/umutlab/umtlauncher/releases/latest/download/UMTLAUNCHER-Setup.exe)** | 113 MiB | Java 21 dahil kurulum sihirbazı, Başlat menüsü ve isteğe bağlı masaüstü kısayolu |
-| **[Portable indir](https://github.com/umutlab/umtlauncher/releases/latest/download/UMTLAUNCHER-Portable.exe)** | 381 KiB | Kurulum gerektirmez. İlk açılışta yaklaşık 159 MiB indirir. |
+| **[Setup indir](https://github.com/umutlab/umtlauncher/releases/latest/download/UMTLAUNCHER-Setup.exe)** | 6 MB | Kurulum sihirbazı, Başlat menüsü ve isteğe bağlı masaüstü kısayolu |
+| **[Portable indir](https://github.com/umutlab/umtlauncher/releases/latest/download/UMTLAUNCHER-Portable.exe)** | 9 MB | Kurulum gerektirmez, tek dosyadır |
 
 [Sürüm notları ve SHA-256 değerleri](https://github.com/umutlab/umtlauncher/releases/latest)
 
-![UMTLAUNCHER ana ekranında hesap ve sürüm seçimi, otomatik başlatma seçenekleri ve Oyuna Gir düğmesi](docs/umtlauncher.png)
+![UMTLAUNCHER ana ekranı: hesap ve sürüm seçimi, Oyuna Gir düğmesi](docs/umtlauncher.png)
 
-*Türkçe ana panelin örnek verilerle oluşturulan önizlemesi.*
+## Özellikler
 
-## İlk çalıştırma
+- Microsoft hesabı ve çevrimdışı oyuncu adı
+- Mojang sürümleri ile kurulu Fabric, Forge ve OptiFine profilleri
+- **Performans modu:** Fabric üzerinde Sodium, Lithium, FerriteCore, ImmediatelyFast ve EntityCulling. Modlar [Modrinth](https://modrinth.com)'ten indirilir, özetleri doğrulanır ve kendi `mods` klasörüne karışmaz.
+- Deneysel seçenek: oyunun bazı matematik işlemlerini Rust koduna taşıyan [Oxidizium](https://modrinth.com/mod/oxidizium)
+- Gereken Java sürümünü Mojang'dan kendisi indirir
 
-**Setup** için `UMTLAUNCHER-Setup.exe` dosyasını çalıştır ve sihirbazı izle. Başlatıcı varsayılan olarak `%LOCALAPPDATA%\Programs\UMTLAUNCHER` klasörüne kurulur. Windows Ayarları içindeki Yüklü uygulamalar bölümünden kaldırabilirsin. Kaldırma işlemi oyun verilerini ve ayarlarını korur.
+Minecraft'ın kendisi ve modları Java ile çalışır. Rust ile yazılan kısım başlatıcıdır; FPS artışı performans modlarından gelir.
 
-**Portable** için `UMTLAUNCHER-Portable.exe` dosyasını yazma iznin olan bir klasöre koy. İlk açılışta paket indirilir ve SHA-256 ile doğrulanır. Sonraki açılışlarda EXE yanındaki `UMTLAUNCHER-Data` klasörünü kullanır. Taşırken EXE ile bu klasörü birlikte kopyala. .NET Framework 4.8 önerilir.
+### Ölçümler
 
-Her iki sürümde de hesabını ve Minecraft sürümünü seçip **Oyuna Gir** düğmesine bas. Minecraft dosyalarını ilk kez indirmek ve çevrimiçi oturum açmak için internet gerekir.
+Ryzen 5 5500 ve RTX 3050, Minecraft 26.4.1, 16 chunk görüş mesafesi, aynı dünyada dönen kamera:
 
-**Güncelleme** için yeni Setup dosyasını aynı klasöre kur veya yeni Portable EXE dosyasını eskisinin üzerine koy. Program dosyaları yenilenir; `game` klasörü, ayarlar ve indirilen Java sürümleri korunur. Güncellemeden önce başlatıcıyı kapat.
+| | Ortalama FPS | Menüye kadar geçen süre |
+| --- | ---: | ---: |
+| Modsuz | 720–749 | 10,6–11,0 sn |
+| Performans modu | 1006–1279 | 14,2–15,4 sn |
 
-**1.170.2 ilk sürümünden geçiş** sırasında dünyalar otomatik taşınmaz. Eski `%LOCALAPPDATA%\umtlauncher\1.170.2\game` klasörünü yedekle. Yeni oyun klasörü Setup için kurulum dizinindeki `game`, Portable için `UMTLAUNCHER-Data\game` dizinidir.
+Performans modu FPS'i artırır, açılışı ise yaklaşık 4 saniye uzatır. Sonuçlar bilgisayara ve dünyaya göre değişir.
+
+## Kullanım
+
+**Setup** varsayılan olarak `%LOCALAPPDATA%\Programs\UMTLAUNCHER` klasörüne kurulur. Kaldırma işlemi oyun verilerini korur.
+
+**Portable** dosyasını yazma iznin olan bir klasöre koy. Verilerini yanındaki `UMTLAUNCHER-Data` klasöründe tutar; taşırken ikisini birlikte kopyala.
+
+Minecraft dosyalarını ilk kez indirmek ve çevrimiçi oturum açmak için internet gerekir.
+
+Komut satırından da başlatabilirsin:
+
+```powershell
+.\UMTLAUNCHER.exe --play 26.4.1 --name Oyuncu
+```
+
+### 1.170 (Java) sürümünden geçiş
+
+Setup eski sürümün üzerine kurulur. Dünyalar, kaynak paketleri ve kurulu oyun sürümleri kalır, çevrimdışı oyuncu adları içe aktarılır. Microsoft hesabına yeniden giriş yapman gerekir.
+
+2.0 ile kaldırılanlar: Ely.by hesapları, Türkçe dışındaki diller, çökme çözümleyicisi, özel Java yolu, oyun klasörü, pencere boyutu ve ekran kartı seçimi, ARM64 için ayrı derleme.
 
 ## Kaynaktan derleme
 
-JDK 21 ve internet bağlantısı gerekir. Windows'ta Setup için Inno Setup 6, Portable için .NET Framework derleyicisi kullanılır. Git ile indirirken dil dosyalarını da al.
+[Rust](https://rustup.rs) (MSVC) gerekir. Setup için ayrıca Inno Setup 6 kullanılır.
 
 ```powershell
-git clone --recurse-submodules https://github.com/umutlab/umtlauncher.git
+git clone https://github.com/umutlab/umtlauncher.git
 cd umtlauncher
-.\gradlew.bat test :packages:portable:zipPortableBuild :packages:installer:prepareInstaller
-.\packages\windows\build.ps1
-& "$env:LOCALAPPDATA\Programs\Inno Setup 6\ISCC.exe" "/O$PWD\build\release" ".\packages\installer\build\innosetup\develop\main.iss"
+cargo test
+cargo build --release
+& "$env:LOCALAPPDATA\Programs\Inno Setup 6\ISCC.exe" setup.iss
 ```
 
-Gradle taşınabilir paketi `packages/portable/build/update/develop/portable.zip` konumunda üretir. Kurulum sihirbazı ve [C# indirme aracı](packages/windows/Launcher.cs) için çıktı klasörü `build/release` dizinidir.
+Portable dosyası `target\release\UMTLAUNCHER.exe`, Setup ise `build\UMTLAUNCHER-Setup.exe` konumundadır.
 
-Portable EXE, [runtime dalındaki sabit sürümü](https://github.com/umutlab/umtlauncher/tree/727fc4cae186cd281b5a3ec50a82a3a6f2a8d534) indirir. Kendi paketin için ZIP'i sırasıyla 40 MiB'lık parçalara ayırıp `windows.0`, `windows.1` şeklinde yayımla. Derlemeden önce Launcher.cs içindeki BaseUrl, Size, Digest ve PayloadVersion değerlerini güncelle.
+## Lisans
 
-Arayüz Java Swing ve FlatLaf kullanır. Windows paketi, [C++ başlatıcısının](packages/portable/baseResources/src/Launch4LL.cpp) depodaki hazır `LL.exe` dosyasını `UMTLAUNCHER.exe` adıyla içerir.
-
-## Kaynak ve lisans
-
-UMTLAUNCHER, Legacy Launcher kaynak kodundan uyarlanmıştır. [Özgün lisans](LICENSE.txt), [üçüncü taraf bildirimleri](launcher/src/main/resources/LICENSE.txt) ve [çeviri projesi](https://github.com/LegacyLauncher/translations) ilgili hak sahiplerinin koşullarını açıklar. Kaynak kodun görünür olması sınırsız kullanım veya dağıtım izni vermez.
+2.0 kaynak kodu sıfırdan yazıldı ve henüz bir açık kaynak lisansı seçilmedi. Kullanılan Rust paketlerinin bildirimleri [THIRD-PARTY.txt](THIRD-PARTY.txt) dosyasındadır. Performans modları pakete dahil değildir; her biri kendi lisansıyla Modrinth'ten indirilir.
 
 Bu bağımsız proje Mojang veya Microsoft tarafından geliştirilmemiştir ve onaylanmamıştır.

@@ -1,0 +1,37 @@
+[package]
+name = "umtlauncher"
+version = "2.0.0"
+edition = "2024"
+description = "Minecraft Java Edition için hafif Windows başlatıcısı"
+repository = "https://github.com/umutlab/umtlauncher"
+publish = false
+
+[[bin]]
+name = "UMTLAUNCHER"
+path = "src/main.rs"
+
+[dependencies]
+anyhow = "1"
+base64 = "0.23"
+eframe = { version = "0.38", default-features = false, features = ["accesskit", "default_fonts", "glow"] }
+getrandom = "0.4"
+md-5 = "0.11"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+sha1 = "0.11"
+ureq = { version = "3", features = ["json"] }
+windows-sys = { version = "0.61", features = ["Win32_Foundation", "Win32_Security_Cryptography", "Win32_System_Console", "Win32_System_LibraryLoader", "Win32_System_SystemInformation", "Win32_UI_Shell", "Win32_UI_WindowsAndMessaging"] }
+zip = { version = "9", default-features = false, features = ["deflate"] }
+
+[build-dependencies]
+winresource = "0.1"
+
+[profile.dev.package."*"]
+opt-level = 2
+
+[profile.release]
+opt-level = 3
+lto = "fat"
+codegen-units = 1
+strip = true
+panic = "abort"
